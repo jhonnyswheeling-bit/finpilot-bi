@@ -161,6 +161,10 @@ const App = {
     $("unpivotSwitch").addEventListener("click",()=>this.toggleUnpivot());
 
     document.addEventListener("keydown",e=>{ if(e.key==="/" && document.activeElement.tagName!=="INPUT"){ e.preventDefault(); $("globalSearch")?.focus(); }});
+
+    // Sem tela intermediária: depois do login o usuário cai direto na
+    // Visão Geral. Importação Excel e cadastro continuam em "Lançamentos".
+    await this.startManualMode("dashboard");
   },
   loadFile(file){
     state.fileName=file.name;
@@ -343,6 +347,26 @@ const App = {
   },
   goConfig(){
     showView("config");
+  },
+  // A tela de upload agora é só a tela de importação (aberta a partir de
+  // Lançamentos). Voltar não mexe em nenhum dado: só reexibe o app.
+  leaveUpload(){
+    showView("app");
+    this.goSection("entries");
+  },
+  // Botão "+" da barra inferior: abre Lançamentos já posicionado no
+  // formulário #entryForm (o mesmo de sempre) em modo "novo lançamento".
+  openNewEntry(){
+    if(state.editingEntryId) this.cancelEditManualEntry();
+    this.goSection("entries");
+    const form=$("entryForm");
+    if(form){
+      const card=form.closest(".card")||form;
+      requestAnimationFrame(()=>{
+        card.scrollIntoView({behavior:"smooth",block:"start"});
+        const f=$("entryItem"); if(f) f.focus({preventScroll:true});
+      });
+    }
   },
 
   /* ---------------- Build dataset ---------------- */
@@ -646,6 +670,9 @@ const App = {
     document.querySelectorAll(".sidebar-link[data-section]").forEach(el=>{
       el.classList.toggle("active", el.dataset.section===sec);
     });
+    document.querySelectorAll("#bottomNav .bn-item[data-section]").forEach(el=>{
+      el.classList.toggle("active", el.dataset.section===sec);
+    });
     const titles={dashboard:"Visão geral",table:"Tabela dinâmica",analysis:"Comparativos & Ranking",entries:"Lançamentos",goals:"Metas",account:"Minha conta"};
     $("pageTitle").textContent=titles[sec];
     this.toggleSidebar(false);
@@ -780,7 +807,7 @@ const App = {
       state.manualEntries=[];
     }
   },
-  async startManualMode(){
+  async startManualMode(initialSection){
     state.mode="manual";
     state.fileName="Lançamentos manuais";
     state.metricCol="Valor"; state.periodCol="Mês"; state.dimCol="Item";
@@ -797,7 +824,7 @@ const App = {
     $("sidebarFileName").textContent=state.fileName;
     showView("app");
     this.populateSelectors();
-    this.goSection("entries");
+    this.goSection(initialSection||"entries");
   },
   mapManualEntry(e){
     const row={};

@@ -167,14 +167,26 @@ const Auth = {
     if(emailEl){ emailEl.textContent=session.user.email||""; emailEl.title=session.user.email||""; }
     if(!this.appStarted){
       this.appStarted=true;
-      // Só troca de tela (authView -> uploadView) na PRIMEIRA autenticação
-      // desta página. Eventos subsequentes com sessão (ex: TOKEN_REFRESHED,
-      // que pode disparar ao voltar para uma aba em segundo plano) não devem
-      // reabrir uploadView por cima da tela em que o usuário já está
-      // (ex: appView/dashboard) — essa era a causa da sobreposição de views.
-      showView("upload");
+      // Só inicializa na PRIMEIRA autenticação desta página. Eventos
+      // subsequentes com sessão (ex: TOKEN_REFRESHED, ao voltar para uma aba
+      // em segundo plano) não devem trocar a tela em que o usuário já está.
+      // Não há mais tela intermediária: App.init() carrega os dados e abre
+      // direto a Visão Geral (ou a tela de bloqueio, se o trial expirou).
+      // Enquanto carrega, mantém "Verificando sessão..." visível.
+      ["loginForm","signupForm","recoverForm","newPasswordForm","signupSuccessBox","emailConfirmedView"].forEach(f=>{ const el=$(f); if(el) el.classList.add("hidden"); });
+      this.clearMsg();
+      const chk=$("authChecking");
+      if(chk){ chk.classList.remove("hidden"); }
       console.log("[RECOVERY DEBUG] App.init() será executado");
-      App.init();
+      App.init().catch(err=>{
+        // Falha ao inicializar: volta ao login com aviso em vez de deixar
+        // o usuário preso em "Verificando sessão...".
+        console.error("Erro ao iniciar o app:", err);
+        this.appStarted=false;
+        this.hideChecking();
+        this.showForm("loginForm");
+        this.showMsg("Não foi possível carregar seus dados. Tente novamente.","error");
+      });
     }
   },
 
